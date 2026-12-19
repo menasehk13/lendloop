@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "convex": "convex dev",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
   },
   "dependencies": {
     "@clerk/nextjs": "^6.9.0",
@@ -17,9 +18,12 @@
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
+    "@edge-runtime/vm": "^5.0.0",
     "@types/node": "^22.10.2",
     "@types/react": "^19.0.2",
     "@types/react-dom": "^19.0.2",
-    "typescript": "^5.7.2"
+    "convex-test": "^0.0.76",
+    "typescript": "^5.7.2",
+    "vitest": "^5.1.2"
   }
 }

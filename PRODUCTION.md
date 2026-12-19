@@ -37,6 +37,6 @@ This build is meant to run locally and show the design. Before real users, I wou
 
 ## Testing and operations
 
-- Unit tests for the role checks and date rules (`convex-test`), a test for the HMAC helpers against fixed vectors, and a Playwright happy-path test (list, request, approve, return).
+- The repo has backend tests (`npm test`). I would add tests for the n8n Code nodes against fixed signature vectors, and a Playwright happy-path test in the browser (list, request, approve, return).
 - CI running typecheck, tests and `next build` on every pull request; separate Convex dev and prod deployments with their own secrets.
 - Monitoring: send the n8n error workflow to Slack or PagerDuty, alert on `notify_failed` counts in Convex, and add uptime checks on the webhook and the HTTP endpoints.

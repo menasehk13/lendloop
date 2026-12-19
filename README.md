@@ -38,6 +38,7 @@ convex/
   automation.ts         internal queries/mutations used by n8n endpoints
   http.ts               signed HTTP endpoints for n8n: GET /n8n/overdue, POST /n8n/reminders
   lib/                  auth helpers, date helpers, HMAC helpers
+  lendloop.test.ts      backend tests (convex-test + Vitest)
 n8n/workflows/          exported workflow JSON (no secrets inside)
 docker-compose.yml      self-hosted n8n
 PRODUCTION.md           what I would change before real users
@@ -126,6 +127,16 @@ If `N8N_REQUEST_WEBHOOK_URL` is not set, the app still works; it just skips noti
 
 - **Notification**: request a tool as user B. The loan shows "Notification sent" in its activity. (Successful runs of this workflow are not kept in n8n's Executions list on purpose; failed ones are.)
 - **Overdue reminder**: approve a loan, then make it overdue by editing its `endDate` to a past date in the Convex dashboard (Data > loans). In n8n, open "Daily overdue reminders" and click **Execute workflow**. The loan's activity shows "Reminder sent". Run it again: nothing new is recorded, because the write-back is idempotent per loan per day.
+
+## Tests
+
+Backend tests use Convex's official `convex-test` harness with Vitest, so they run without a deployment. After `npx convex dev` has generated `convex/_generated`, run:
+
+```bash
+npm test
+```
+
+They cover: the public list exposing name and category only; role checks (owner-only actions, admin-only views, admin role from `ADMIN_EMAILS`); first-name-only data for other users; loan rules (no self-borrowing, no past dates, no duplicate or overlapping loans); the signed request webhook with its `Idempotency-Key`; 5 retries then `notify_failed`; and the overdue and reminder endpoints rejecting bad, old or tampered signatures while recording each reminder only once.
 
 ## Environment variables
 
