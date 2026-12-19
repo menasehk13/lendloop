@@ -1,0 +1,27 @@
+:root { --fg:#1d2330; --muted:#6b7280; --line:#e5e7eb; --accent:#2f6f4f; --bg:#fafaf7; --warn:#b45309; --bad:#b91c1c; }
+* { box-sizing: border-box; }
+body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--fg); background:var(--bg); }
+.container { max-width: 960px; margin: 0 auto; padding: 24px 16px 64px; }
+.hero { padding: 32px 0 24px; }
+.hero h1 { font-size: 40px; margin: 0; }
+.tagline { font-size: 18px; color: var(--muted); margin: 8px 0 20px; }
+.topbar { display:flex; justify-content:space-between; align-items:center; }
+.row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+.muted { color: var(--muted); }
+.grid { list-style:none; padding:0; display:grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap:12px; }
+.card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:14px; display:flex; flex-direction:column; gap:8px; }
+.pill { display:inline-block; font-size:12px; padding:2px 8px; border-radius:999px; background:#eef2ee; color:var(--accent); width:fit-content; }
+.pill.warn { background:#fef3c7; color:var(--warn); }
+.pill.bad { background:#fee2e2; color:var(--bad); }
+button, .button { font: inherit; border:1px solid var(--line); background:#fff; border-radius:8px; padding:8px 12px; cursor:pointer; text-decoration:none; color:inherit; display:inline-block; }
+button.primary, .button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+button.danger { color: var(--bad); }
+button:disabled { opacity:.5; cursor:default; }
+.tabs { display:flex; gap:6px; margin:16px 0; flex-wrap:wrap; }
+.tab.active { background:var(--fg); color:#fff; border-color:var(--fg); }
+form.stack { display:flex; flex-direction:column; gap:10px; background:#fff; border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:16px; }
+input, select, textarea { font: inherit; padding:8px; border:1px solid var(--line); border-radius:8px; background:#fff; }
+table { width:100%; border-collapse: collapse; background:#fff; border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+th, td { text-align:left; padding:10px; border-bottom:1px solid var(--line); font-size:14px; vertical-align: top; }
+.error { color: var(--bad); font-size:14px; }
+.small { font-size: 12px; }

@@ -1,0 +1,21 @@
+services:
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:latest
+    restart: unless-stopped
+    ports:
+      - "5678:5678"
+    env_file:
+      - .env.n8n
+    environment:
+      - GENERIC_TIMEZONE=UTC
+      - TZ=UTC
+      # The Code nodes use Node's crypto module for HMAC signing/verification
+      - NODE_FUNCTION_ALLOW_BUILTIN=crypto
+      # Code nodes read LENDLOOP_WEBHOOK_SECRET and CONVEX_SITE_URL from the environment,
+      # so no secret ever lives in the exported workflow JSON
+      - N8N_BLOCK_ENV_ACCESS_IN_NODE=false
+      # Keep raw webhook bodies in memory so the signature is checked on the exact bytes sent
+      - N8N_DEFAULT_BINARY_DATA_MODE=default
+      - N8N_RUNNERS_ENABLED=true
+    volumes:
+      - ./n8n-data:/home/node/.n8n

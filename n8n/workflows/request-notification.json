@@ -1,0 +1,178 @@
+{
+  "name": "LendLoop - Request notification",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lendloop-request",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "id": "7243a4b8-8396-4cc2-99d8-bf48b9cd9153",
+      "name": "Loan event webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "9de5fd8c-125d-4a19-89d4-c02a873d90b5"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Verifies the HMAC signature Convex puts on every loan event.\n// Signed message: `${timestamp}.${rawBody}`  (same scheme Convex uses for its own endpoints)\n// The secret comes from the n8n container's environment, never from this workflow JSON.\nconst crypto = require('crypto');\n\nconst secret = $env.LENDLOOP_WEBHOOK_SECRET;\nif (!secret || secret.length < 32) {\n  throw new Error('LENDLOOP_WEBHOOK_SECRET is missing or shorter than 32 characters');\n}\nconst MAX_SKEW_MS = 5 * 60 * 1000;\n\nconst item = $input.first();\nconst headers = item.json.headers || {};\nconst timestamp = headers['x-lendloop-timestamp'] || '';\nconst signature = String(headers['x-lendloop-signature'] || '').toLowerCase();\n\n// Use the exact bytes Convex signed (Webhook node has \"Raw Body\" on)\nlet raw = '';\nif (item.binary && item.binary.data) {\n  raw = (await this.helpers.getBinaryDataBuffer(0, 'data')).toString('utf8');\n} else {\n  raw = JSON.stringify(item.json.body ?? {});\n}\n\nconst reject = (reason) => [{ json: { valid: false, reason } }];\n\nconst ts = Number(timestamp);\nif (!timestamp || !Number.isFinite(ts) || Math.abs(Date.now() - ts) > MAX_SKEW_MS) {\n  return reject('missing or stale timestamp');\n}\nconst expected = crypto.createHmac('sha256', secret).update(`${timestamp}.${raw}`).digest('hex');\nconst a = Buffer.from(expected, 'utf8');\nconst b = Buffer.from(signature, 'utf8');\nif (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {\n  return reject('bad signature');\n}\n\nlet event;\ntry {\n  event = JSON.parse(raw);\n} catch (e) {\n  return reject('invalid json');\n}\nif (!event.eventId || !event.event || !event.recipient) return reject('unexpected payload');\n\n// Duplicate check: Convex retries with the same eventId (also sent as Idempotency-Key)\nconst store = $getWorkflowStaticData('global');\nstore.seen = store.seen || {};\nconst duplicate = Boolean(store.seen[event.eventId]);\n\nreturn [{ json: { valid: true, duplicate, event } }];\n"
+      },
+      "id": "62ca72c6-c1d4-4391-819f-a49bc5f37627",
+      "name": "Verify signature",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "6931da33-623a-4ae4-961f-23a91f84e551",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "8a64bd1b-66cd-438f-8b3b-615997ad4b8b",
+      "name": "Signature valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Mock notification. In production this would be an email/SMS node.\n// Logs only what is needed to debug: event type, loan id and the recipient's first name.\n// The email address is used to send and is not written to logs.\nconst store = $getWorkflowStaticData('global');\nstore.seen = store.seen || {};\n\nconst { duplicate, event } = $input.first().json;\nif (duplicate) {\n  return [{ json: { ok: true, duplicate: true, eventId: event.eventId } }];\n}\n\nconst messages = {\n  request_created: `Hi ${event.recipient.name}, someone asked to borrow your ${event.toolName} from ${event.startDate} to ${event.endDate}.`,\n  request_approved: `Hi ${event.recipient.name}, your request for the ${event.toolName} was approved.`,\n  request_declined: `Hi ${event.recipient.name}, your request for the ${event.toolName} was declined.`,\n  request_cancelled: `Hi ${event.recipient.name}, a request for your ${event.toolName} was cancelled.`,\n  request_returned: `Hi ${event.recipient.name}, thanks for returning the ${event.toolName}.`,\n};\nconst text = messages[event.event] || `Update on the ${event.toolName}.`;\nconsole.log('[lendloop] notify', { event: event.event, loanId: event.loanId, to: event.recipient.name, text });\n\n// Mark as handled only after the send, so a failed send can be retried\nstore.seen[event.eventId] = Date.now();\n// Keep the duplicate store small: forget events older than 7 days\nconst cutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;\nfor (const [id, at] of Object.entries(store.seen)) if (at < cutoff) delete store.seen[id];\n\nreturn [{ json: { ok: true, duplicate: false, eventId: event.eventId } }];\n"
+      },
+      "id": "97af5857-07ef-423b-a642-009ab9bab02a",
+      "name": "Send notification (mock)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "1f7326e7-b07b-4771-9328-26d9b6ea9cf6",
+      "name": "Respond 200",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        960,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ error: 'unauthorized' }) }}",
+        "options": {
+          "responseCode": 401
+        }
+      },
+      "id": "ba11c718-9227-4513-b06e-50e81332ee47",
+      "name": "Respond 401",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        720,
+        100
+      ]
+    }
+  ],
+  "connections": {
+    "Loan event webhook": {
+      "main": [
+        [
+          {
+            "node": "Verify signature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify signature": {
+      "main": [
+        [
+          {
+            "node": "Signature valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Signature valid?": {
+      "main": [
+        [
+          {
+            "node": "Send notification (mock)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 401",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send notification (mock)": {
+      "main": [
+        [
+          {
+            "node": "Respond 200",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "none"
+  },
+  "pinData": {},
+  "tags": []
+}

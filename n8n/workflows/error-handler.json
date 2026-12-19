@@ -1,0 +1,48 @@
+{
+  "name": "LendLoop - Error handler",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "dcd81651-4711-415e-9b8e-f5a126d4b5fd",
+      "name": "When a LendLoop workflow fails",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Runs when any LendLoop workflow fails after its retries.\n// Logs a short record. In production, send this to Slack/email/PagerDuty instead.\nconst e = $input.first().json;\nconst record = {\n  workflow: e.workflow?.name,\n  failedNode: e.execution?.lastNodeExecuted,\n  message: e.execution?.error?.message,\n  executionId: e.execution?.id,\n  at: new Date().toISOString(),\n};\nconsole.error('[lendloop] workflow failed', record);\nreturn [{ json: record }];\n"
+      },
+      "id": "9087f9e2-dfb3-4356-afea-88b5d602ef80",
+      "name": "Log failure",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "When a LendLoop workflow fails": {
+      "main": [
+        [
+          {
+            "node": "Log failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "tags": []
+}
